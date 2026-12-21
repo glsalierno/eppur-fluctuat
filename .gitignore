@@ -71,3 +71,7 @@ htmlcov/
 # Local mkdocs build + ad hoc outputs at repo root only
 /site/
 /outputs/
+
+# Local configs & secrets
+config.local.*
+*.local.*
