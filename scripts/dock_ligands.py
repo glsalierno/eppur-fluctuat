@@ -27,6 +27,7 @@ from docking_common import (
     load_config,
     log_path,
     project_root_from_config,
+    relative_to_base,
     resolve_center,
     safe_name,
     smiles_to_pdbqt,
@@ -133,7 +134,8 @@ def main() -> None:
     if not lig_path.is_file():
         raise SystemExit(f"Ligand table not found: {lig_path}")
 
-    center = resolve_center(cfg, clean_pdb)
+    raw_pdb = base / prot.get("pdb_file", "workspace/inputs/protein.pdb")
+    center = resolve_center(cfg, clean_pdb, raw_pdb=raw_pdb)
     box = prot.get("pocket_size", [20, 20, 20])
     if isinstance(box, (int, float)):
         box = [float(box), float(box), float(box)]
@@ -193,7 +195,7 @@ def main() -> None:
                 "name": name,
                 "smiles": smi,
                 "affinity_kcal_mol": dock_out["affinity"],
-                "pose_pdbqt": dock_out["pose_path"],
+                "pose_pdbqt": relative_to_base(out_pose, base),
                 "error": "",
             }
         )

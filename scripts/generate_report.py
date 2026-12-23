@@ -95,6 +95,51 @@ def pdbqt_to_pdb_text(pdbqt: Path) -> str:
         tmp.unlink(missing_ok=True)
 
 
+VENDORED_3DMOL = Path(__file__).resolve().parent / "vendor" / "3Dmol-min.js"
+
+
+def viewer_caption(df: pd.DataFrame, metrics: dict) -> str:
+    """
+    Caption for the example docked pose.
+
+    In ranking-fallback mode (no pIC50 predictions) the caption names the top ligand by
+    binding energy (lowest / most negative kcal/mol) and never mentions a predicted pIC50.
+    Otherwise it names the ligand with the highest predicted pIC50.
+    """
+    fallback = bool(metrics.get("fallback_ranking"))
+    if not fallback and "prediction_source" in df.columns:
+        src = df["prediction_source"].astype(str)
+        fallback = bool(len(src)) and bool((src == "fallback_ranking").all())
+    pred_ok = df["pIC50_pred"].notna() if "pIC50_pred" in df.columns else pd.Series(False, index=df.index)
+    if fallback or not pred_ok.any():
+        if "binding_energy_kcal_mol" in df.columns:
+            be = pd.to_numeric(df["binding_energy_kcal_mol"], errors="coerce")
+            if be.notna().any():
+                top = df.loc[be.idxmin()]
+                return (
+                    "Top-ranked ligand by binding energy: "
+                    f"<b>{html.escape(str(top['name']))}</b> ({float(be.min()):.2f} kcal/mol)."
+                )
+        return "No binding energies available to rank ligands."
+    best = df.loc[df.loc[pred_ok, "pIC50_pred"].idxmax()]
+    return f"Highest predicted pIC50 in table: <b>{html.escape(str(best['name']))}</b>."
+
+
+def embed_3dmol(viewer_html: str, bundle: Path = VENDORED_3DMOL) -> str:
+    """
+    Inline the vendored 3Dmol.js bundle ahead of the py3Dmol viewer markup.
+
+    py3Dmol's HTML loads 3Dmol.js from a CDN at view time, so the viewer shows
+    "3Dmol.js failed to load" when the report is opened offline or the CDN is blocked.
+    With the bundle inlined, py3Dmol sees ``$3Dmol`` already defined and skips the download.
+    If the bundle is missing, the original CDN-loading markup is returned unchanged.
+    """
+    if not bundle.is_file():
+        return viewer_html
+    js = bundle.read_text(encoding="utf-8", errors="replace").replace("</script", r"<\/script")
+    return f'<script data-vendor="3Dmol.js">\n{js}\n</script>\n' + viewer_html
+
+
 def main() -> None:
     """
     Build matplotlib figures and a standalone HTML QSAR report.
@@ -272,8 +317,7 @@ def main() -> None:
     fig2.savefig(plot_imp, dpi=150)
     plt.close(fig2)
 
-    pred_ok = df["pIC50_pred"].notna()
-    best = df.loc[df.loc[pred_ok, "pIC50_pred"].idxmax()] if pred_ok.any() else df.iloc[0]
+    caption = viewer_caption(df, metrics)
 
     pose_path = _glob_first(pose_glob, base)
     viewer_html = (
@@ -291,7 +335,7 @@ def main() -> None:
             v.zoomTo()
             viewer_html = (
                 f'<p class="note">Example pose (glob match): {pose_path.name}. '
-                f"Highest predicted pIC50 in table: <b>{best['name']}</b>.</p>" + v.write_html()
+                f"{caption}</p>" + embed_3dmol(v.write_html())
             )
         except Exception as exc:
             viewer_html = f'<p class="note">py3Dmol viewer skipped: {exc}</p>'

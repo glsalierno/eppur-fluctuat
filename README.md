@@ -76,8 +76,17 @@ This writes `parity.png`, `errors.png`, and `benchmark_metrics.json` (gitignored
 conda env create -f environment.yml
 conda activate eppur-fluctuat
 
-# 2) Put data under workspace/inputs/
-#    workspace/inputs/protein.pdb   workspace/inputs/ligands.csv   workspace/inputs/curated_pIC50.csv
+# 2) Put data under workspace/inputs/. On a fresh clone this folder does not exist yet,
+#    so seed it with the bundled AChE demo (PDB 4EY7, 25 ligands, curated pIC50 values):
+mkdir -p workspace/inputs
+cp examples/ache_demo/AChE_screening_v2/4EY7.pdb workspace/inputs/protein.pdb
+cp examples/ache_demo/AChE_screening_v2/ligands.csv workspace/inputs/ligands.csv
+cp examples/ache_demo/AChE_QSAR_Pipeline/data/curated_pIC50.csv workspace/inputs/curated_pIC50.csv
+
+# 2b) Center the docking box on the co-crystallized ligand of 4EY7 (donepezil, residue E20):
+#     in config.yaml set   protein.reference_ligand_resname: "E20"
+#     (read from the raw input PDB; an unknown residue name stops the run with an error).
+#     For your own target, use workspace/inputs/protein.pdb etc. and set protein.pocket_center instead.
 
 # 3) Baseline pipeline (Vina only)
 python scripts/prepare_protein.py
@@ -109,6 +118,10 @@ pip install -e .
 ```
 
 Conda remains recommended for RDKit + Open Babel (see `environment.yml`).
+
+Without conda, install Open Babel from pip with `pip install openbabel-wheel` (provides the `obabel` executable used for PDB/PDBQT conversion).
+
+`openmm` is not imported by the pipeline scripts, so it is commented out in `environment.yml` and `requirements.txt`; this keeps the default conda environment smaller, because `openmm` pulls a large CUDA toolkit build on Linux. Uncomment it only if your own scripts need it.
 
 ### Developers
 

@@ -90,39 +90,8 @@ def resolve_descriptor_columns(use_descriptors: List[str]) -> List[str]:
     return cols
 
 
-def ensure_computed_features(cfg: dict, base: Path, paths: dict) -> Path:
-    """
-    Build ``computed_features.csv`` from docking + ligand tables if absent.
-
-    Parameters
-    ----------
-    cfg : dict
-        Full configuration (used only indirectly via paths).
-    base : pathlib.Path
-        Project root.
-    paths : dict
-        ``paths`` section mapping logical names to relative paths.
-
-    Returns
-    -------
-    pathlib.Path
-        Path to ``computed_features.csv``.
-
-    Raises
-    ------
-    SystemExit
-        If required inputs are missing or docking lacks ``affinity_kcal_mol``.
-    """
-    out_path = base / paths.get("computed_features", "workspace/outputs/computed_features.csv")
-    if out_path.is_file():
-        return out_path
-    dock_path = base / paths.get("docking_results", "workspace/outputs/docking_results.csv")
-    lig_path = base / paths.get("ligands", "workspace/inputs/ligands.csv")
-    if not dock_path.is_file() or not lig_path.is_file():
-        raise SystemExit(
-            f"Missing computed features and could not build: need {dock_path} and {lig_path}. "
-            "Run scripts/dock_ligands.py first."
-        )
+def _build_features_table(dock_path: Path, lig_path: Path) -> pd.DataFrame:
+    """Merge the ligand table with docking affinities into the computed-features table."""
     dock = pd.read_csv(dock_path)
     lig = pd.read_csv(lig_path)
     lig["name"] = lig["name"].astype(str).map(norm_name)
@@ -143,7 +112,103 @@ def ensure_computed_features(cfg: dict, base: Path, paths: dict) -> Path:
     for c in ("cas", "type"):
         if c in m.columns:
             keep.insert(2, c)
-    m = m[[c for c in keep if c in m.columns]]
+    return m[[c for c in keep if c in m.columns]]
+
+
+def computed_features_stale_reason(feat_path: Path, dock_path: Path, lig_path: Path) -> Optional[str]:
+    """
+    Explain why an existing ``computed_features.csv`` is stale, or return None if current.
+
+    Stale when ``docking_results.csv`` or ``ligands.csv`` is newer than the features file,
+    when the ligand/row set differs from ``ligands.csv``, or when the stored binding
+    energies differ from what a fresh merge of docking + ligands would produce.
+    """
+    feat_mtime = feat_path.stat().st_mtime
+    if dock_path.is_file() and dock_path.stat().st_mtime > feat_mtime:
+        return f"{dock_path.name} is newer than {feat_path.name}"
+    if lig_path.is_file() and lig_path.stat().st_mtime > feat_mtime:
+        return f"{lig_path.name} is newer than {feat_path.name}"
+    if not (dock_path.is_file() and lig_path.is_file()):
+        return None
+    try:
+        current = pd.read_csv(feat_path)
+        fresh = _build_features_table(dock_path, lig_path)
+    except (OSError, ValueError, pd.errors.ParserError):
+        return f"{feat_path.name} could not be compared with current inputs"
+    if "name" not in current.columns:
+        return f"{feat_path.name} has no 'name' column"
+    cur_names = [norm_name(x) for x in current["name"].astype(str)]
+    new_names = [norm_name(x) for x in fresh["name"].astype(str)]
+    if cur_names != new_names:
+        return f"ligand/row set in {feat_path.name} differs from {lig_path.name}"
+    if "binding_energy_kcal_mol" in current.columns and "binding_energy_kcal_mol" in fresh.columns:
+        a = pd.to_numeric(current["binding_energy_kcal_mol"], errors="coerce").to_numpy(dtype=float)
+        b = pd.to_numeric(fresh["binding_energy_kcal_mol"], errors="coerce").to_numpy(dtype=float)
+        if not np.allclose(a, b, rtol=0.0, atol=1e-9, equal_nan=True):
+            return f"binding energies in {feat_path.name} differ from {dock_path.name}"
+    return None
+
+
+def ensure_computed_features(
+    cfg: dict,
+    base: Path,
+    paths: dict,
+    *,
+    rebuild: bool = False,
+) -> Path:
+    """
+    Build ``computed_features.csv`` from docking + ligand tables if absent or stale.
+
+    An existing file is reused only while it is current. It is rebuilt when
+    ``docking_results.csv`` (or ``ligands.csv``) is newer, when the ligand/row set
+    differs, when stored binding energies differ from the docking results, or when
+    ``rebuild=True`` (``--rebuild-features``).
+
+    Parameters
+    ----------
+    cfg : dict
+        Full configuration (used only indirectly via paths).
+    base : pathlib.Path
+        Project root.
+    paths : dict
+        ``paths`` section mapping logical names to relative paths.
+    rebuild : bool, optional
+        Force rebuilding ``computed_features.csv`` even if it looks current.
+
+    Returns
+    -------
+    pathlib.Path
+        Path to ``computed_features.csv``.
+
+    Raises
+    ------
+    SystemExit
+        If required inputs are missing or docking lacks ``affinity_kcal_mol``.
+    """
+    out_path = base / paths.get("computed_features", "workspace/outputs/computed_features.csv")
+    dock_path = base / paths.get("docking_results", "workspace/outputs/docking_results.csv")
+    lig_path = base / paths.get("ligands", "workspace/inputs/ligands.csv")
+    if out_path.is_file():
+        if rebuild:
+            reason: Optional[str] = "--rebuild-features requested"
+        else:
+            reason = computed_features_stale_reason(out_path, dock_path, lig_path)
+        if reason is None:
+            return out_path
+        if not dock_path.is_file() or not lig_path.is_file():
+            print(
+                f"WARNING: {out_path.name} looks stale ({reason}), but {dock_path.name} or "
+                f"{lig_path.name} is missing; reusing the existing file.",
+                file=sys.stderr,
+            )
+            return out_path
+        print(f"WARNING: rebuilding stale {out_path.name}: {reason}.", file=sys.stderr)
+    elif not dock_path.is_file() or not lig_path.is_file():
+        raise SystemExit(
+            f"Missing computed features and could not build: need {dock_path} and {lig_path}. "
+            "Run scripts/dock_ligands.py first."
+        )
+    m = _build_features_table(dock_path, lig_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     m.to_csv(out_path, index=False)
     print(f"Wrote {out_path} (merged from docking + ligands).", file=sys.stderr)
@@ -261,13 +326,18 @@ def main() -> None:
         type=Path,
         default=Path(__file__).resolve().parent.parent / "config.yaml",
     )
+    ap.add_argument(
+        "--rebuild-features",
+        action="store_true",
+        help="Force rebuilding computed_features.csv from docking_results.csv and ligands.csv.",
+    )
     args = ap.parse_args()
     cfg = load_config(args.config)
     qsar = cfg.get("qsar", {})
     base = args.config.resolve().parent
     paths = cfg.get("paths", {})
 
-    feat_path = ensure_computed_features(cfg, base, paths)
+    feat_path = ensure_computed_features(cfg, base, paths, rebuild=args.rebuild_features)
     pic_path = base / paths.get("curated_pIC50", "workspace/inputs/curated_pIC50.csv")
     out_dir = base / paths.get("model_dir", "workspace/outputs")
     out_dir.mkdir(parents=True, exist_ok=True)

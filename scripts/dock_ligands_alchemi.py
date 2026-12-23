@@ -30,6 +30,7 @@ from docking_common import (
     load_config,
     log_path,
     project_root_from_config,
+    relative_to_base,
     resolve_center,
     safe_name,
     smiles_to_pdbqt,
@@ -156,8 +157,8 @@ def run_one_seed(
             "affinity_vina_dock_kcal_mol": np.nan,
             "affinity_vina_rescore_kcal_mol": np.nan,
             "affinity_after_alchemi_kcal_mol": np.nan,
-            "pose_pdbqt": str(out_pose.resolve()),
-            "pose_pdbqt_refined": str(out_pose_ref.resolve()) if use_alchemi else "",
+            "pose_pdbqt": relative_to_base(out_pose, base),
+            "pose_pdbqt_refined": relative_to_base(out_pose_ref, base) if use_alchemi else "",
             "alchemi_applied": use_alchemi,
             "alchemi_note": "",
             "error": "",
@@ -263,7 +264,8 @@ def main() -> None:
         raise SystemExit(f"Ligand table not found: {lig_path}")
 
     clean_pdb = base / paths.get("receptor_clean", "workspace/outputs/receptor_clean.pdb")
-    center = resolve_center(cfg, clean_pdb)
+    raw_pdb = base / prot.get("pdb_file", "workspace/inputs/protein.pdb")
+    center = resolve_center(cfg, clean_pdb, raw_pdb=raw_pdb)
     box = prot.get("pocket_size", [20, 20, 20])
     if isinstance(box, (int, float)):
         box = [float(box), float(box), float(box)]

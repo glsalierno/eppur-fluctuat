@@ -11,4 +11,5 @@ matplotlib
 seaborn
 py3dmol
 biopython
-openmm
+# openmm is not imported by the pipeline; install it only if your own scripts need it:
+# openmm
