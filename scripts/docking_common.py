@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -165,7 +164,7 @@ def reference_ligand_centroid(pdb_path: Path, chain_id: str, resname: str) -> Op
             if chain.id != chain_id:
                 continue
             for res in chain:
-                if res.get_resname().strip() != resname.strip():
+                if res.get_resname().strip().upper() != resname.strip().upper():
                     continue
                 for atom in res:
                     if atom.element and str(atom.element).upper() != "H":
@@ -175,16 +174,50 @@ def reference_ligand_centroid(pdb_path: Path, chain_id: str, resname: str) -> Op
     return np.mean(np.array(coords), axis=0)
 
 
-def resolve_center(cfg: dict, clean_pdb: Path) -> Tuple[float, float, float]:
+def reference_ligand_centroid_any_chain(pdb_path: Path, resname: str) -> Optional[np.ndarray]:
+    """
+    Centroid of heavy atoms for ``resname`` on any chain (used when the configured chain has no copy).
+    """
+    parser = PDBParser(QUIET=True)
+    s = parser.get_structure("p", pdb_path)
+    coords: List[np.ndarray] = []
+    target = resname.strip().upper()
+    for model in s:
+        for chain in model:
+            for res in chain:
+                if res.get_resname().strip().upper() != target:
+                    continue
+                for atom in res:
+                    if atom.element and str(atom.element).upper() != "H":
+                        coords.append(atom.coord)
+        break  # first model only
+    if not coords:
+        return None
+    return np.mean(np.array(coords), axis=0)
+
+
+def resolve_center(
+    cfg: dict,
+    clean_pdb: Path,
+    raw_pdb: Optional[Path] = None,
+) -> Tuple[float, float, float]:
     """
     Resolve docking box centre from ``protein`` configuration.
+
+    When ``protein.reference_ligand_resname`` is set, the co-crystallized ligand is read
+    from the raw input PDB (``raw_pdb``), because ``prepare_protein.py`` strips HETATM
+    residues from ``receptor_clean.pdb``. If the reference ligand cannot be found, a
+    ``ValueError`` is raised instead of silently falling back to the Cα centroid.
 
     Parameters
     ----------
     cfg : dict
         Full config (uses ``protein`` section).
     clean_pdb : pathlib.Path
-        Clean receptor PDB used for atom coordinates.
+        Clean receptor PDB used for Cα centroid coordinates.
+    raw_pdb : pathlib.Path, optional
+        Raw input receptor PDB (with HETATM ligands). Falls back to ``clean_pdb`` only
+        when not given.
 
     Returns
     -------
@@ -196,21 +229,30 @@ def resolve_center(cfg: dict, clean_pdb: Path) -> Tuple[float, float, float]:
     RuntimeError
         If ``pocket_center`` is ``auto`` but no Cα atoms are available.
     ValueError
-        If ``pocket_center`` is misconfigured.
+        If ``pocket_center`` is misconfigured, or ``reference_ligand_resname`` is set
+        but not found in the structure used for pocket centering.
     """
     prot = cfg.get("protein", {})
     pc = prot.get("pocket_center", "auto")
     chain = str(prot.get("chain", "A"))
     ref = prot.get("reference_ligand_resname")
     if isinstance(ref, str) and ref.strip():
-        cen = reference_ligand_centroid(clean_pdb, chain, ref)
-        if cen is None:
-            print(
-                f"WARNING: residue '{ref}' not found; falling back to Cα centroid.",
-                file=sys.stderr,
+        source = Path(raw_pdb) if raw_pdb is not None else Path(clean_pdb)
+        if not source.is_file():
+            raise ValueError(
+                f"protein.reference_ligand_resname is '{ref.strip()}', but the receptor PDB "
+                f"'{source.name}' was not found. Check protein.pdb_file in config.yaml."
             )
-        else:
-            return float(cen[0]), float(cen[1]), float(cen[2])
+        cen = reference_ligand_centroid(source, chain, ref)
+        if cen is None:
+            cen = reference_ligand_centroid_any_chain(source, ref)
+        if cen is None:
+            raise ValueError(
+                f"protein.reference_ligand_resname '{ref.strip()}' was not found in '{source.name}'. "
+                "Pocket centering needs the raw input PDB that still contains the co-crystallized "
+                "ligand (HETATM records); fix the residue name or set protein.pocket_center explicitly."
+            )
+        return float(cen[0]), float(cen[1]), float(cen[2])
     if isinstance(pc, (list, tuple)) and len(pc) == 3:
         return float(pc[0]), float(pc[1]), float(pc[2])
     if pc == "auto" or pc is None:
@@ -219,6 +261,22 @@ def resolve_center(cfg: dict, clean_pdb: Path) -> Tuple[float, float, float]:
             raise RuntimeError(f"Could not compute automatic pocket center for chain {chain}.")
         return float(cen[0]), float(cen[1]), float(cen[2])
     raise ValueError("protein.pocket_center must be 'auto', [x,y,z], or set reference_ligand_resname")
+
+
+def relative_to_base(path: Path, base: Path) -> str:
+    """
+    Return ``path`` relative to the project root ``base`` with POSIX separators.
+
+    Keeps generated CSV files portable and free of machine-specific absolute paths.
+    Falls back to the absolute path only when ``path`` is on a different drive (Windows).
+    """
+    p = Path(path)
+    if not p.is_absolute():
+        p = Path(base) / p
+    try:
+        return Path(os.path.relpath(p.resolve(), Path(base).resolve())).as_posix()
+    except ValueError:  # pragma: no cover - different drives on Windows
+        return p.as_posix()
 
 
 def vina_cpu_count(cfg: dict) -> int:

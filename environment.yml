@@ -15,7 +15,9 @@ dependencies:
   - pyyaml=6.0.*
   - biopython=1.83
   - openbabel=3.1.*
-  - openmm=8.1.*
+  # openmm is not imported by the pipeline and pulls a large cudatoolkit build on Linux;
+  # uncomment only if your own scripts need it.
+  # - openmm=8.1.*
   - pip:
       - bigsmiles>=0.0.10,<0.1
       - vina>=1.2.3
