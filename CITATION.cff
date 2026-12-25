@@ -4,12 +4,15 @@ message: "If you use this software, please cite it using these metadata."
 type: software
 authors:
   - family-names: Salierno
-    given-names: G. L.
+    given-names: Gabriel L.
+    orcid: "https://orcid.org/0000-0002-2903-0575"
+    affiliation: "Toxics Use Reduction Institute (TURI), University of Massachusetts Lowell"
 license: MIT
 repository-code: "https://github.com/glsalierno/eppur-fluctuat"
-version: 1.0.0
-date-released: "2026-05-01"
+url: "https://glsalierno.github.io/eppur-fluctuat/"
+version: "1.0.2"
+date-released: "2026-12-25"
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.XXXXXXX
-    description: "Replace with Zenodo DOI after archiving"
+    value: "10.5281/zenodo.25577443"
+    description: "Zenodo Concept DOI (resolves to latest archived release)"

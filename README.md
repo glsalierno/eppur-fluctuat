@@ -4,9 +4,9 @@
 ![Coverage](https://img.shields.io/badge/coverage-pytest--cov-lightgrey)
 [![Documentation](https://img.shields.io/badge/docs-mkdocs-blue)](docs/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
-<!-- Step 3: replace XXXXXXX after Zenodo assigns a DOI (create GitHub release v1.0.0 first, then archive on Zenodo). -->
-<!-- [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg)](https://doi.org/10.5281/zenodo.XXXXXXX) -->
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25577443.svg)](https://doi.org/10.5281/zenodo.25577443)
+[![Interactive Demo](https://img.shields.io/badge/demo-GitHub%20Pages-brightgreen)](https://glsalierno.github.io/eppur-fluctuat/)
 
 > ⚠️ **Important**: The “GPU acceleration” flag is reserved for future implementation. Docking is currently performed with **CPU-only AutoDock Vina**. The flag has no effect on `scripts/dock_ligands.py`. Optional **NVIDIA ALCHEMI** FIRE2 refinement (`scripts/dock_ligands_alchemi.py`) can use **CUDA** when PyTorch + ALCHEMI are installed—that path is separate from core Vina docking.
 
@@ -76,23 +76,16 @@ This writes `parity.png`, `errors.png`, and `benchmark_metrics.json` (gitignored
 conda env create -f environment.yml
 conda activate eppur-fluctuat
 
-# 2) Put data under workspace/inputs/. On a fresh clone this folder does not exist yet,
-#    so seed it with the bundled AChE demo (PDB 4EY7, 25 ligands, curated pIC50 values):
-mkdir -p workspace/inputs
-cp examples/ache_demo/AChE_screening_v2/4EY7.pdb workspace/inputs/protein.pdb
-cp examples/ache_demo/AChE_screening_v2/ligands.csv workspace/inputs/ligands.csv
-cp examples/ache_demo/AChE_QSAR_Pipeline/data/curated_pIC50.csv workspace/inputs/curated_pIC50.csv
+# 2) Run the ready-to-use Human AChE (PDB 4EY7) demo centered on co-crystallized donepezil (E20):
+python scripts/dock_ligands.py --config examples/ache_demo/config_ache_4ey7.yaml
+python scripts/build_qsar.py --config examples/ache_demo/config_ache_4ey7.yaml
+python scripts/generate_report.py --config examples/ache_demo/config_ache_4ey7.yaml
 
-# 2b) Center the docking box on the co-crystallized ligand of 4EY7 (donepezil, residue E20):
-#     in config.yaml set   protein.reference_ligand_resname: "E20"
-#     (read from the raw input PDB; an unknown residue name stops the run with an error).
-#     For your own target, use workspace/inputs/protein.pdb etc. and set protein.pocket_center instead.
+# 3) Verify donepezil (E20) redocking accuracy in 4EY7 (expected heavy-atom RMSD < 2.0 A):
+python scripts/verify_redocking.py
 
-# 3) Baseline pipeline (Vina only)
-python scripts/prepare_protein.py
-python scripts/dock_ligands.py
-python scripts/build_qsar.py
-python scripts/generate_report.py
+# Or run on your own target under workspace/inputs/ (set protein.reference_ligand_resname or pocket_center in config.yaml):
+# python scripts/prepare_protein.py && python scripts/dock_ligands.py && python scripts/build_qsar.py && python scripts/generate_report.py
 ```
 
 ### Optional: ALCHEMI docking v2
@@ -157,33 +150,28 @@ See **[`examples/tutorial.ipynb`](examples/tutorial.ipynb)** for an overview of 
 
 See **[CONTRIBUTING.md](CONTRIBUTING.md)** (style: Black + Ruff, tests required for new behaviour).
 
-## Citation
+## Citation & Data Provenance
 
-- Repository: [https://github.com/glsalierno/eppur-fluctuat](https://github.com/glsalierno/eppur-fluctuat)
-- Software citation metadata: **[`CITATION.cff`](CITATION.cff)** (Zenodo DOI placeholder until step 3 below).
-- Zenodo metadata template: **[`.zenodo.json`](.zenodo.json)**
-
-### Release and DOI (ResearchGate-ready)
-
-Use this **order**: Zenodo archives the **GitHub release**, then you paste the assigned DOI into the repo.
-
-| Step | Action |
-|------|--------|
-| **1** | Create GitHub release `v1.0.0` |
-| **2** | Archive on Zenodo ([connect the GitHub repo](https://help.zenodo.org/docs/profile/repositories/) or manual upload) so Zenodo assigns a **DOI** |
-| **3** | Replace `XXXXXXX` in `CITATION.cff` and uncomment/update the DOI badge in this README with the real DOI |
-| **4** | *(Optional)* GitHub Pages: `mkdocs gh-deploy` |
-| **5** | *(Optional)* Replace placeholder validation data with real pipeline outputs |
-
-After steps **1–3**, the repository is fully **ResearchGate-ready** for software citation.
+- **Software archive (Zenodo Concept DOI):** [10.5281/zenodo.25577443](https://doi.org/10.5281/zenodo.25577443)
+- **Interactive demo (GitHub Pages):** [https://glsalierno.github.io/eppur-fluctuat/](https://glsalierno.github.io/eppur-fluctuat/)
+- **Citation metadata:** [`CITATION.cff`](CITATION.cff) · [`.zenodo.json`](.zenodo.json)
 
 ```bibtex
-@software{eppur_fluctuat,
+@software{salierno_eppur_fluctuat,
+  author = {Salierno, Gabriel L.},
   title = {eppur-fluctuat: protein--ligand docking and small-data QSAR},
-  url = {https://github.com/glsalierno/eppur-fluctuat},
+  version = {1.0.2},
   year = {2026},
+  doi = {10.5281/zenodo.25577443},
+  url = {https://github.com/glsalierno/eppur-fluctuat},
 }
 ```
+
+### Demo crystal structure & activity data provenance
+
+- **Human AChE crystal structure (PDB `4EY7`):** Cheung, J.; Rudolph, M. J.; Burshteyn, F.; Cassidy, M. S.; Gary, E. N.; Love, J.; Franklin, M. C.; Height, J. J. *Structures of Human Acetylcholinesterase in Complex with Pharmacologically Important Ligands.* **J. Med. Chem.** 2012, *55* (22), 10282–10286. DOI: [10.1021/jm300871x](https://doi.org/10.1021/jm300871x).
+- **Curated AChE IC50 / pIC50 table (`examples/ache_demo/AChE_QSAR_Pipeline/data/curated_pIC50.csv`):** Manually compiled from the literature sources documented in `examples/ache_demo/AChE_QSAR_Pipeline/data/experimental_manual.csv` (BindingDB human AChE for paraoxon-methyl; Mortensen 1998 for chlorpyrifos/oxon; SLAS Discovery for dichlorvos; Das 2006 for profenofos and acephate; MDPI 2024 cell-based assay for triphenyl phosphate).
+- **Demo ligand SMILES & CAS:** Verified against PubChem PUG-REST (RDKit canonical SMILES and InChIKey cross-check) across both `examples/ache_demo/AChE_screening_v2/ligands.csv` and `examples/ache_demo/AChE_QSAR_Pipeline/data/ligands.csv`.
 
 ## Known limitations
 

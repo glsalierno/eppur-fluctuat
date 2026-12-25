@@ -11,6 +11,8 @@ protein:
   chain: "A"
   pocket_center: "auto"
   pocket_size: [20, 20, 20]
+  # Set to a co-crystallized ligand residue name (e.g. "E20" for PDB 4EY7) to center on its active site.
+  # See examples/ache_demo/config_ache_4ey7.yaml for the ready-to-run AChE 4EY7 demo config.
   reference_ligand_resname: null
 
 docking:

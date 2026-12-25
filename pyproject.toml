@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eppur-fluctuat"
-version = "1.0.0"
+version = "1.0.2"
 description = "Protein–ligand docking (AutoDock Vina) with small-data interpretable QSAR and ranking fallback."
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [{ name = "G. L. Salierno" }]
 keywords = ["docking", "vina", "qsar", "cheminformatics"]
 classifiers = [
@@ -16,9 +16,9 @@ classifiers = [
   "Intended Audience :: Science/Research",
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
   "Topic :: Scientific/Engineering :: Chemistry",
 ]
 dependencies = [
@@ -44,7 +44,7 @@ dev = [
   "mkdocs>=1.5.0",
   "mkdocs-material>=9.5.0",
 ]
-rdkit = ["rdkit-pypi>=2022.9.5"]
+rdkit = ["rdkit>=2024.3.5", "meeko>=0.5.0", "gemmi>=0.6.5"]
 viz = ["py3dmol>=2.0.0", "seaborn>=0.12.0"]
 
 [project.urls]
@@ -61,7 +61,7 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 120
-target-version = "py39"
+target-version = "py310"
 extend-exclude = ["examples", "validation"]
 
 [tool.ruff.lint]
@@ -72,11 +72,12 @@ select = ["E", "F", "I", "W"]
 "scripts/prepare_protein.py" = ["E402"]
 "scripts/dock_ligands.py" = ["E402"]
 "scripts/dock_ligands_alchemi.py" = ["E402"]
+"scripts/verify_redocking.py" = ["E402"]
 "scripts/generate_report.py" = ["E501"]
 
 [tool.black]
 line-length = 120
-target-version = ["py39"]
+target-version = ["py310"]
 
 [tool.coverage.run]
 source = ["scripts", "eppur_fluctuat"]

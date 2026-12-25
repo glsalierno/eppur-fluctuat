@@ -1,26 +1,27 @@
 name,smiles,cas
-Dichlorvos,COP(=O)(OC)/C(Cl)=C/Cl,62-73-7
+Dichlorvos,COP(=O)(OC)OC=C(Cl)Cl,62-73-7
 Malathion,CCOC(=O)CC(SP(=S)(OC)OC)C(=O)OCC,121-75-5
-Chlorpyrifos,CCOP(=S)(OCC)Oc1c(Cl)cc(Cl)nc1Cl,2921-88-2
+Chlorpyrifos,CCOP(=S)(OCC)Oc1nc(Cl)c(Cl)cc1Cl,2921-88-2
 Paraoxon-methyl,COP(=O)(OC)Oc1ccc([N+](=O)[O-])cc1,950-35-6
-Parathion,CCOP(=S)(OC)Oc1ccc([N+](=O)[O-])cc1,56-38-2
-Diazinon,CCOP(=S)(OCC)Sc1cc(C)nc(SC)n1,333-41-5
-Dimethoate,COP(=S)(OC)SCC(=O)N(C)C,60-51-5
-Acephate,COP(=S)(OC)NC(C)=O,30560-19-1
-Methamidophos,COP(=S)(OC)N,10265-92-6
+Parathion,CCOP(=S)(OCC)Oc1ccc([N+](=O)[O-])cc1,56-38-2
+Diazinon,CCOP(=S)(OCC)Oc1cc(C)nc(C(C)C)n1,333-41-5
+Dimethoate,CNC(=O)CSP(=S)(OC)OC,60-51-5
+Acephate,COP(=O)(NC(C)=O)SC,30560-19-1
+Methamidophos,COP(N)(=O)SC,10265-92-6
 Phosmet,COP(=S)(OC)SCN1C(=O)c2ccccc2C1=O,732-11-6
-Chlorfenvinphos,CCOP(=O)(OCC)O/C(Cl)=C/c1ccc(Cl)cc1Cl,470-90-6
-Profenofos,CCOP(=S)(OCC)Oc1ccc(Br)c(Cl)c1,41198-08-7
-Triethyl_phosphate,CCOP(=O)(OCC)OCC,78-40-0
-Tributyl_phosphate,CCCCOP(=O)(OCCCC)OCCCC,126-73-8
-Triphenyl_phosphate,c1ccc(OP(=O)(Oc2ccccc2)Oc2ccccc2)cc1,115-86-6
+Chlorfenvinphos,CCOP(=O)(OCC)OC(=CCl)c1ccc(Cl)cc1Cl,470-90-6
+Profenofos,CCCSP(=O)(OCC)Oc1ccc(Br)cc1Cl,41198-08-7
+Triethyl phosphate,CCOP(=O)(OCC)OCC,78-40-0
+Tributyl phosphate,CCCCOP(=O)(OCCCC)OCCCC,126-73-8
+Triphenyl phosphate,O=P(Oc1ccccc1)(Oc1ccccc1)Oc1ccccc1,115-86-6
 TCEP,O=P(OCCCl)(OCCCl)OCCCl,115-96-8
-TCPP,CC(CCl)OP(=O)(OCC(C)Cl)OCC(C)Cl,13674-84-5
+TCPP,CC(CCl)OP(=O)(OC(C)CCl)OC(C)CCl,13674-84-5
 TOCP,Cc1ccccc1OP(=O)(Oc1ccccc1C)Oc1ccccc1C,78-30-8
-EHDPP,CCCCCCCCOP(=O)(Oc1ccccc1)Oc1ccccc1,1241-94-7
-Tris_dibromopropyl_phosphate,O=P(OCC(Br)CBr)(OCC(Br)CBr)OCC(Br)CBr,126-72-7
-DOPO,O=P1c2ccccc2Oc2ccccc21,35948-25-5
-DPO,P1c2ccccc2Oc2ccccc21,4559-70-0
-DOPO-HQ,Oc1ccc(O)cc1P1(=O)c2ccccc2Oc2ccccc21,13291-46-8
-DOPO-HCA,O=C(O)CCP1(=O)c2ccccc2Oc2ccccc21,35948-25-5
-DOPO-NH2,NCCP1(=O)c2ccccc2Oc2ccccc21,000-00-0
+EHDPP,CCCCC(CC)COP(=O)(Oc1ccccc1)Oc1ccccc1,1241-94-7
+"Tris(2,3-dibromopropyl) phosphate",O=P(OCC(Br)CBr)(OCC(Br)CBr)OCC(Br)CBr,126-72-7
+DOPO,O=[PH]1Oc2ccccc2-c2ccccc21,35948-25-5
+DPO,O=[PH](c1ccccc1)c1ccccc1,4559-70-0
+DOPO-HQ,O=P1(c2cc(O)ccc2O)Oc2ccccc2-c2ccccc21,99208-50-1
+DOPO-HCA,O=C(O)CCP1(=O)Oc2ccccc2-c2ccccc21,
+DOPO-NH2,NCCP1(=O)Oc2ccccc2-c2ccccc21,
+GPTMS,CO[Si](CCCOCC1CO1)(OC)OC,2530-83-8

@@ -1,6 +1,8 @@
-# Core pipeline (install Open Babel separately: conda install -c conda-forge openbabel)
+# Core pipeline (deterministic RDKit + Meeko 3D ligand prep; Open Babel optional for receptor prep)
 vina
-rdkit-pypi
+rdkit>=2024.3.5
+meeko>=0.5.0
+gemmi>=0.6.5
 pandas
 numpy
 scipy
