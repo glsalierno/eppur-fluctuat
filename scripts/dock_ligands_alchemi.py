@@ -27,6 +27,7 @@ for p in (_ROOT, _SCRIPTS):
 
 from alchemi_refine import check_alchemi_available, refine_with_alchemi_fire2
 from docking_common import (
+    has_ligand_pdbqt_backend,
     load_config,
     log_path,
     project_root_from_config,
@@ -249,8 +250,8 @@ def main() -> None:
     dock = cfg.get("docking", {})
     uncfg = cfg.get("uncertainty", {})
 
-    if shutil.which("obabel") is None:
-        raise SystemExit("Open Babel 'obabel' not found in PATH.")
+    if not has_ligand_pdbqt_backend() and shutil.which("obabel") is None:
+        raise SystemExit("Neither Meeko nor Open Babel 'obabel' found; install meeko or openbabel.")
 
     lig_path = base / paths.get("ligands", "workspace/inputs/ligands.csv")
     out_csv = base / paths.get("docking_results", "workspace/outputs/docking_results_alchemi.csv")

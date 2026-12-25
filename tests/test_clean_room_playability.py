@@ -421,15 +421,13 @@ paths:
 
 def test_generated_report_fallback_caption_and_inline_3dmol(tmp_project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pytest.importorskip("py3Dmol")
-    if shutil.which("obabel") is None:
-        pytest.skip("obabel not installed")
     import generate_report
 
     cfg = _write_report_inputs(tmp_project)
     monkeypatch.setattr("sys.argv", ["generate_report.py", "--config", str(cfg)])
     generate_report.main()
     page = (tmp_project / "workspace" / "outputs" / "qsar_report.html").read_text(encoding="utf-8")
-    m = re.search(r"Example pose \(glob match\): [^<]*\. (.*?)</p>", page)
+    m = re.search(r"Top-ranked pose: [^<]*\. (.*?)</p>", page)
     assert m, "viewer caption missing"
     caption = m.group(1)
     assert "Top-ranked ligand by binding energy: <b>DOPO-HCA</b>" in caption

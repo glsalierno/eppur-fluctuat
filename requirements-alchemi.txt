@@ -4,3 +4,4 @@ nvalchemi-toolkit>=0.1.0
 nvalchemi-toolkit-ops>=0.1.0
 torch>=2.0
 ase>=3.22
+MDAnalysis>=2.4.0

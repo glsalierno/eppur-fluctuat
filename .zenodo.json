@@ -1,10 +1,11 @@
 {
   "title": "eppur-fluctuat: protein-ligand docking and small-data QSAR",
-  "description": "Hybrid AutoDock Vina docking pipeline with interpretable OLS QSAR, leave-one-out validation, and binding-energy ranking fallback for tiny training sets.",
+  "description": "Hybrid AutoDock Vina docking pipeline with deterministic RDKit 3D ligand preparation, interpretable OLS QSAR, leave-one-out validation, and binding-energy ranking fallback for tiny training sets.",
   "creators": [
     {
-      "name": "G. L. Salierno",
-      "affiliation": ""
+      "name": "Salierno, Gabriel L.",
+      "affiliation": "Toxics Use Reduction Institute (TURI), University of Massachusetts Lowell",
+      "orcid": "0000-0002-2903-0575"
     }
   ],
   "license": "MIT",

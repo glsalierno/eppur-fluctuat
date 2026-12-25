@@ -7,8 +7,7 @@ import argparse
 import base64
 import html
 import json
-import subprocess
-import tempfile
+import re
 from glob import glob
 from pathlib import Path
 from typing import Optional
@@ -62,9 +61,36 @@ def _glob_first(pattern: str, search_dir: Path) -> Optional[Path]:
     return Path(paths[0])
 
 
+_AUTODOCK_TYPE_TO_ELEMENT = {
+    "A": "C",
+    "C": "C",
+    "NA": "N",
+    "NS": "N",
+    "N": "N",
+    "OA": "O",
+    "OS": "O",
+    "O": "O",
+    "SA": "S",
+    "S": "S",
+    "HD": "H",
+    "HS": "H",
+    "H": "H",
+    "P": "P",
+    "F": "F",
+    "CL": "CL",
+    "BR": "BR",
+    "I": "I",
+    "SI": "SI",
+}
+
+
 def pdbqt_to_pdb_text(pdbqt: Path) -> str:
     """
-    Convert PDBQT to PDB text using Open Babel (temporary file).
+    Convert a ligand PDBQT file (first pose/model) to clean PDB text in pure Python.
+
+    Strips AutoDock tree directives (ROOT/BRANCH/TORSDOF) and maps AutoDock atom types
+    to standard PDB element symbols so 3Dmol.js renders colors accurately offline without
+    requiring an external obabel binary.
 
     Parameters
     ----------
@@ -74,25 +100,85 @@ def pdbqt_to_pdb_text(pdbqt: Path) -> str:
     Returns
     -------
     str
-        PDB file contents.
-
-    Raises
-    ------
-    subprocess.CalledProcessError
-        If ``obabel`` fails.
+        PDB file contents for the first model.
     """
-    with tempfile.NamedTemporaryFile(suffix=".pdb", delete=False) as t:
-        tmp = Path(t.name)
-    try:
-        subprocess.run(
-            ["obabel", str(pdbqt), "-O", str(tmp)],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        return tmp.read_text(encoding="utf-8", errors="replace")
-    finally:
-        tmp.unlink(missing_ok=True)
+    out_lines = []
+    for raw in pdbqt.read_text(encoding="utf-8", errors="replace").splitlines():
+        if raw.startswith("ENDMDL"):
+            break
+        if raw.startswith(("ATOM", "HETATM")):
+            base_cols = raw[:66].ljust(66)
+            ad_type = raw[77:79].strip().upper() if len(raw) >= 78 else ""
+            elem = _AUTODOCK_TYPE_TO_ELEMENT.get(ad_type, "")
+            if not elem:
+                atom_name = re.sub(r"[^A-Za-z]", "", raw[12:16]).upper()
+                elem = atom_name[:2] if atom_name[:2] in ("CL", "BR", "SI") else atom_name[:1]
+            out_lines.append(f"{base_cols}{' ' * 10}{elem:>2s}")
+    out_lines.append("END")
+    return "\n".join(out_lines) + "\n"
+
+
+def _norm_pose_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(name).lower())
+
+
+def top_ranked_ligand_name(df: pd.DataFrame, metrics: dict) -> Optional[str]:
+    """Return the name of the top-ranked ligand (lowest BE in fallback, highest pIC50_pred otherwise)."""
+    fallback = bool(metrics.get("fallback_ranking"))
+    if not fallback and "prediction_source" in df.columns:
+        src = df["prediction_source"].astype(str)
+        fallback = bool(len(src)) and bool((src == "fallback_ranking").all())
+    pred_ok = df["pIC50_pred"].notna() if "pIC50_pred" in df.columns else pd.Series(False, index=df.index)
+    if fallback or not pred_ok.any():
+        if "binding_energy_kcal_mol" in df.columns:
+            be = pd.to_numeric(df["binding_energy_kcal_mol"], errors="coerce")
+            if be.notna().any():
+                return str(df.loc[be.idxmin(), "name"])
+        return None
+    return str(df.loc[df.loc[pred_ok, "pIC50_pred"].idxmax(), "name"])
+
+
+def select_top_ligand_pose(
+    df: pd.DataFrame,
+    metrics: dict,
+    base: Path,
+    pose_glob: str,
+    docking_results_path: Optional[Path] = None,
+) -> Optional[Path]:
+    """
+    Locate the docked PDBQT pose for the top-ranked ligand rather than the first glob match.
+
+    Checks docking_results.csv first, then matches normalized filename stems among
+    pose_glob candidates, falling back to _glob_first only if no match is found.
+    """
+    top_name = top_ranked_ligand_name(df, metrics)
+    if top_name:
+        target_key = _norm_pose_key(top_name)
+        if docking_results_path is not None and docking_results_path.is_file():
+            try:
+                ddf = pd.read_csv(docking_results_path)
+                if "name" in ddf.columns and "pose_pdbqt" in ddf.columns:
+                    for _, row in ddf.iterrows():
+                        if _norm_pose_key(str(row["name"])) == target_key:
+                            rel = str(row.get("pose_pdbqt") or "").strip()
+                            if rel:
+                                cand = Path(rel)
+                                if not cand.is_absolute():
+                                    cand = base / cand
+                                if cand.is_file():
+                                    return cand
+            except (OSError, ValueError, pd.errors.ParserError):
+                pass
+
+        for p_str in sorted(glob(str(base / pose_glob))):
+            p = Path(p_str)
+            stem = p.stem
+            if stem.endswith("_best"):
+                stem = stem[:-5]
+            if _norm_pose_key(stem) == target_key:
+                return p
+
+    return _glob_first(pose_glob, base)
 
 
 VENDORED_3DMOL = Path(__file__).resolve().parent / "vendor" / "3Dmol-min.js"
@@ -319,7 +405,16 @@ def main() -> None:
 
     caption = viewer_caption(df, metrics)
 
-    pose_path = _glob_first(pose_glob, base)
+    dock_results_path = base / paths.get("docking_results", "workspace/outputs/docking_results.csv")
+    pose_path = select_top_ligand_pose(df, metrics, base, pose_glob, docking_results_path=dock_results_path)
+    rec_pdb_path = base / paths.get("receptor_clean", "workspace/outputs/receptor_clean.pdb")
+    if not rec_pdb_path.is_file():
+        raw_pdb = cfg.get("protein", {}).get("pdb_file")
+        if raw_pdb:
+            cand_rec = base / str(raw_pdb)
+            if cand_rec.is_file():
+                rec_pdb_path = cand_rec
+
     viewer_html = (
         '<p class="note">No docked pose found for py3Dmol. Set paths.pose_glob in config.yaml '
         f"(default: {html.escape(pose_glob)}).</p>"
@@ -329,12 +424,26 @@ def main() -> None:
             import py3Dmol
 
             lig_txt = pdbqt_to_pdb_text(pose_path)
-            v = py3Dmol.view(width=800, height=420)
-            v.addModel(lig_txt, "pdb")
-            v.setStyle({"model": 0}, {"stick": {"radius": 0.18}})
-            v.zoomTo()
+            v = py3Dmol.view(width=860, height=480)
+            rec_note = ""
+            if rec_pdb_path.is_file():
+                rec_txt = rec_pdb_path.read_text(encoding="utf-8", errors="replace")
+                v.addModel(rec_txt, "pdb")
+                v.addModel(lig_txt, "pdb")
+                v.setStyle({"model": 0}, {"cartoon": {"color": "#95a5a6", "opacity": 0.85}})
+                v.setStyle({"model": 1}, {"stick": {"radius": 0.22, "colorscheme": "greenCarbon"}})
+                v.addStyle(
+                    {"model": 0, "within": {"distance": 5.0, "sel": {"model": 1}}},
+                    {"stick": {"radius": 0.12, "colorscheme": "whiteCarbon"}},
+                )
+                v.zoomTo({"model": 1})
+                rec_note = f" inside {html.escape(rec_pdb_path.name)} binding pocket"
+            else:
+                v.addModel(lig_txt, "pdb")
+                v.setStyle({"model": 0}, {"stick": {"radius": 0.22, "colorscheme": "greenCarbon"}})
+                v.zoomTo()
             viewer_html = (
-                f'<p class="note">Example pose (glob match): {pose_path.name}. '
+                f'<p class="note">Top-ranked pose: {html.escape(pose_path.name)}{rec_note}. '
                 f"{caption}</p>" + embed_3dmol(v.write_html())
             )
         except Exception as exc:
@@ -440,7 +549,7 @@ def main() -> None:
   </section>
 
   <section>
-    <h2>Docked pose viewer (example)</h2>
+    <h2>Docked pose viewer (top-ranked ligand in receptor pocket)</h2>
     {viewer_html}
   </section>
 </body>

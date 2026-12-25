@@ -50,7 +50,7 @@ def load_config(cfg_path: Path) -> dict:
 
 def norm_name(s: str) -> str:
     """
-    Normalize compound names for merges (strip + collapse internal whitespace).
+    Normalize compound names for merges (underscores -> spaces, strip, collapse whitespace).
 
     Parameters
     ----------
@@ -60,9 +60,14 @@ def norm_name(s: str) -> str:
     Returns
     -------
     str
-        Normalized name string.
+        Normalized display name string.
     """
-    return " ".join(str(s).strip().split())
+    return " ".join(str(s).replace("_", " ").strip().split())
+
+
+def norm_key(s: str) -> str:
+    """Case-insensitive canonical join key derived from :func:`norm_name`."""
+    return norm_name(s).casefold()
 
 
 def ic50_nm_from_pic50(pic50: float) -> float:
@@ -95,12 +100,14 @@ def _build_features_table(dock_path: Path, lig_path: Path) -> pd.DataFrame:
     dock = pd.read_csv(dock_path)
     lig = pd.read_csv(lig_path)
     lig["name"] = lig["name"].astype(str).map(norm_name)
+    lig["_key"] = lig["name"].map(norm_key)
     dock["name"] = dock["name"].astype(str).map(norm_name)
-    dcols = ["name", "affinity_kcal_mol"]
+    dock["_key"] = dock["name"].map(norm_key)
+    dcols = ["_key", "affinity_kcal_mol"]
     if "covalent_proximity_distance" in dock.columns:
         dcols.append("covalent_proximity_distance")
     dsub = dock[[c for c in dcols if c in dock.columns]].copy()
-    m = lig.merge(dsub, on="name", how="left")
+    m = lig.merge(dsub, on="_key", how="left").drop(columns=["_key"])
     if "affinity_kcal_mol" not in m.columns:
         raise SystemExit("docking_results.csv must contain affinity_kcal_mol")
     m["binding_energy_kcal_mol"] = m["affinity_kcal_mol"]
@@ -349,17 +356,28 @@ def main() -> None:
     exp = pd.read_csv(pic_path)
     exp = exp.dropna(subset=["pIC50", "name"])
     exp["name"] = exp["name"].map(norm_name)
-    pic_map = exp.set_index("name")["pIC50"].to_dict()
-    ic50_map = exp.set_index("name")["ic50_nM"].to_dict() if "ic50_nM" in exp.columns else {}
+    exp["_key"] = exp["name"].map(norm_key)
+    pic_map = exp.set_index("_key")["pIC50"].to_dict()
+    ic50_map = exp.set_index("_key")["ic50_nM"].to_dict() if "ic50_nM" in exp.columns else {}
 
     merged = feats.copy()
     merged["name"] = merged["name"].map(norm_name)
-    merged["pIC50_exp"] = merged["name"].map(pic_map)
-    merged["ic50_nM_exp"] = merged["name"].map(ic50_map) if ic50_map else np.nan
+    merged_keys = merged["name"].map(norm_key)
+    merged["pIC50_exp"] = merged_keys.map(pic_map)
+    merged["ic50_nM_exp"] = merged_keys.map(ic50_map) if ic50_map else np.nan
     merged["has_experimental"] = merged["pIC50_exp"].notna()
 
-    test_names: Set[str] = {norm_name(x) for x in (qsar.get("test_set_compounds") or [])}
-    covalent_names: Set[str] = {norm_name(x) for x in (qsar.get("covalent_group") or [])}
+    matched_keys = set(merged_keys)
+    unmatched = [str(r["name"]) for _, r in exp.iterrows() if r["_key"] not in matched_keys]
+    if unmatched:
+        print(
+            f"WARNING: {len(unmatched)} row(s) in {pic_path.name} did not match any ligand in "
+            f"{feat_path.name}: {', '.join(unmatched)}",
+            file=sys.stderr,
+        )
+
+    test_names: Set[str] = {norm_key(x) for x in (qsar.get("test_set_compounds") or [])}
+    covalent_names: Set[str] = {norm_key(x) for x in (qsar.get("covalent_group") or [])}
 
     logical = list(qsar.get("use_descriptors") or ["binding_energy"])
     resolved = resolve_descriptor_columns(logical)
@@ -368,8 +386,8 @@ def main() -> None:
     if n_exp < int(qsar.get("min_train_samples", 3)):
         raise SystemExit(f"Need at least {qsar.get('min_train_samples', 3)} compounds with experimental pIC50.")
 
-    train_df = merged[merged["has_experimental"] & ~merged["name"].isin(test_names)].copy()
-    test_df = merged[merged["has_experimental"] & merged["name"].isin(test_names)].copy()
+    train_df = merged[merged["has_experimental"] & ~merged_keys.isin(test_names)].copy()
+    test_df = merged[merged["has_experimental"] & merged_keys.isin(test_names)].copy()
     train_df = train_df.reset_index(drop=True)
 
     if len(train_df) < 2 and len(test_df) > 0:
@@ -404,7 +422,7 @@ def main() -> None:
     y_train = train_df["pIC50_exp"].values.astype(float)
     names_train = train_df["name"].values
 
-    cov_mask = train_df["name"].isin(covalent_names)
+    cov_mask = train_df["name"].map(norm_key).isin(covalent_names)
     cov_df = train_df[cov_mask].reset_index(drop=True)
     non_df = train_df[~cov_mask].reset_index(drop=True)
     split_ok = (

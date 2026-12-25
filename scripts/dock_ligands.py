@@ -24,6 +24,7 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 from docking_common import (
+    has_ligand_pdbqt_backend,
     load_config,
     log_path,
     project_root_from_config,
@@ -119,8 +120,8 @@ def main() -> None:
     dock = cfg.get("docking", {})
     paths = cfg.get("paths", {})
 
-    if shutil.which("obabel") is None:
-        raise SystemExit("Open Babel 'obabel' not found in PATH.")
+    if not has_ligand_pdbqt_backend() and shutil.which("obabel") is None:
+        raise SystemExit("Neither Meeko nor Open Babel 'obabel' found; install meeko or openbabel.")
 
     lig_path = base / paths.get("ligands", "workspace/inputs/ligands.csv")
     clean_pdb = base / paths.get("receptor_clean", "workspace/outputs/receptor_clean.pdb")
@@ -178,14 +179,15 @@ def main() -> None:
         out_pose = dock_dir / f"{tag}_best.pdbqt"
         try:
             smiles_to_pdbqt(smi, lig_pdbqt)
-        except subprocess.CalledProcessError as exc:
+        except (subprocess.CalledProcessError, ValueError, RuntimeError) as exc:
+            err_txt = getattr(exc, "stderr", None) or str(exc)
             rows.append(
                 {
                     "name": name,
                     "smiles": smi,
                     "affinity_kcal_mol": np.nan,
                     "pose_pdbqt": "",
-                    "error": (exc.stderr or str(exc))[:500],
+                    "error": str(err_txt)[:500],
                 }
             )
             continue

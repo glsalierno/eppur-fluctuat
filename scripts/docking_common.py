@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 import numpy as np
 import yaml
@@ -76,9 +79,62 @@ def safe_name(name: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_.-]+", "_", name).strip("_")[:80]
 
 
-def smiles_to_pdbqt(smiles: str, out_pdbqt: Path) -> None:
+def has_ligand_pdbqt_backend() -> bool:
+    """Return True if either Meeko or Open Babel is available for PDBQT writing."""
+    return importlib.util.find_spec("meeko") is not None or shutil.which("obabel") is not None
+
+
+def smiles_to_3d_mol(smiles: str, seed: int = 42) -> Any:
     """
-    Convert SMILES to 3D protonated PDBQT via Open Babel CLI.
+    Build a deterministic 3D RDKit conformer from SMILES using seeded ETKDGv3 + minimization.
+
+    Parameters
+    ----------
+    smiles : str
+        Input SMILES string.
+    seed : int, optional
+        Fixed random seed for reproducible ETKDGv3 embedding (default: 42).
+
+    Returns
+    -------
+    rdkit.Chem.Mol
+        3D molecule with explicit hydrogens and minimized coordinates.
+
+    Raises
+    ------
+    ValueError
+        If the SMILES cannot be parsed or 3D embedding fails.
+    """
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise ValueError(f"Invalid SMILES: {smiles!r}")
+    mol = Chem.AddHs(mol)
+    params = AllChem.ETKDGv3()
+    params.randomSeed = int(seed)
+    status = AllChem.EmbedMolecule(mol, params)
+    if status != 0:
+        params.useRandomCoords = True
+        status = AllChem.EmbedMolecule(mol, params)
+    if status != 0:
+        raise ValueError(f"RDKit 3D embedding failed for SMILES: {smiles!r}")
+    if AllChem.MMFFHasAllMoleculeParams(mol):
+        AllChem.MMFFOptimizeMolecule(mol, maxIters=500)
+    else:
+        AllChem.UFFOptimizeMolecule(mol, maxIters=500)
+    return mol
+
+
+def smiles_to_pdbqt(smiles: str, out_pdbqt: Path, *, seed: int = 42) -> None:
+    """
+    Convert SMILES to a deterministic 3D PDBQT file using seeded RDKit embedding.
+
+    Uses RDKit ETKDGv3 (with fixed ``seed``) + MMFF94/UFF minimization to avoid the
+    non-deterministic coordinate generation of ``obabel --gen3d``. Writes PDBQT via
+    Meeko when installed, falling back to ``obabel`` format conversion on the fixed 3D
+    SDF coordinates (without ``--gen3d``).
 
     Parameters
     ----------
@@ -86,18 +142,53 @@ def smiles_to_pdbqt(smiles: str, out_pdbqt: Path) -> None:
         Input SMILES.
     out_pdbqt : pathlib.Path
         Output PDBQT path.
+    seed : int, optional
+        Fixed random seed for RDKit 3D embedding (default: 42).
 
     Raises
     ------
+    ValueError
+        If SMILES parsing, 3D embedding, or Meeko PDBQT preparation fails.
+    RuntimeError
+        If neither ``meeko`` nor ``obabel`` is available.
     subprocess.CalledProcessError
-        If ``obabel`` fails.
+        If fallback ``obabel`` conversion fails.
     """
-    subprocess.run(
-        ["obabel", f"-:{smiles}", "-O", str(out_pdbqt), "--gen3d", "-p", "7.4"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    mol = smiles_to_3d_mol(smiles, seed=seed)
+    out_pdbqt.parent.mkdir(parents=True, exist_ok=True)
+
+    if importlib.util.find_spec("meeko") is not None:
+        from meeko import MoleculePreparation, PDBQTWriterLegacy
+
+        prep = MoleculePreparation()
+        setups = prep.prepare(mol)
+        if not setups:
+            raise ValueError(f"Meeko produced no setup for SMILES: {smiles!r}")
+        pdbqt_str, is_ok, err = PDBQTWriterLegacy.write_string(setups[0])
+        if not is_ok:
+            raise ValueError(f"Meeko PDBQT write failed for {smiles!r}: {err}")
+        out_pdbqt.write_text(pdbqt_str, encoding="utf-8")
+        return
+
+    if shutil.which("obabel") is None:
+        raise RuntimeError("Install meeko (pip install meeko gemmi) or Open Babel (obabel) to write PDBQT files.")
+
+    from rdkit import Chem
+
+    with tempfile.NamedTemporaryFile(suffix=".sdf", delete=False) as tmp:
+        sdf_path = Path(tmp.name)
+    try:
+        writer = Chem.SDWriter(str(sdf_path))
+        writer.write(mol)
+        writer.close()
+        subprocess.run(
+            ["obabel", str(sdf_path), "-O", str(out_pdbqt)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    finally:
+        sdf_path.unlink(missing_ok=True)
 
 
 def ca_centroid_chain(pdb_path: Path, chain_id: str) -> Optional[np.ndarray]:

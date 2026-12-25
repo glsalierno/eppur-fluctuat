@@ -1,0 +1,58 @@
+# Ready-to-run Human AChE (PDB 4EY7) demo configuration for eppur-fluctuat.
+# Centers the Vina search box on the co-crystallized donepezil ligand (E20) in chain A.
+# Run from the repository root:
+#   python scripts/dock_ligands.py --config examples/ache_demo/config_ache_4ey7.yaml
+#   python scripts/build_qsar.py --config examples/ache_demo/config_ache_4ey7.yaml
+#   python scripts/generate_report.py --config examples/ache_demo/config_ache_4ey7.yaml
+
+project:
+  name: "eppur-fluctuat — Human AChE (4EY7) Demo"
+  report_title: "eppur-fluctuat — Human AChE (PDB 4EY7) Screening & QSAR Report"
+
+protein:
+  pdb_file: "AChE_screening_v2/4EY7.pdb"
+  chain: "A"
+  pocket_center: "auto"
+  pocket_size: [20, 20, 20]
+  reference_ligand_resname: "E20"
+
+docking:
+  exhaustiveness: 8
+  num_modes: 9
+  energy_range: 3
+  gpu: false
+  seed: 42
+  cpu: 0
+
+qsar:
+  fallback_to_ranking: true
+  fallback_loo_r2_threshold: 0.2
+  use_descriptors:
+    - binding_energy
+  allow_second_descriptor: false
+  second_descriptor_min_n: 10
+  min_train_samples: 3
+  test_set_compounds: []
+  split_covalent_models: false
+  covalent_group: []
+  test_size: 0
+
+paths:
+  ligands: "AChE_screening_v2/ligands.csv"
+  docking_results: "../../outputs/ache_demo/docking_results.csv"
+  computed_features: "../../outputs/ache_demo/computed_features.csv"
+  curated_pIC50: "AChE_QSAR_Pipeline/data/curated_pIC50.csv"
+  predictions: "../../outputs/ache_demo/predictions.csv"
+  model_dir: "../../outputs/ache_demo"
+  report_html: "../../outputs/ache_demo/qsar_report.html"
+  plot_scatter: "../../outputs/ache_demo/model_performance.png"
+  plot_importance: "../../outputs/ache_demo/feature_importance.png"
+  plot_be_vs_pic50: "../../outputs/ache_demo/be_vs_pic50.png"
+  loo_table: "../../outputs/ache_demo/loo_predictions.csv"
+  receptor_clean: "AChE_screening_v2/4EY7_receptor_clean.pdb"
+  receptor_pdbqt: "AChE_screening_v2/receptor.pdbqt"
+  pose_glob: "../../outputs/ache_demo/docked/*_best.pdbqt"
+  docked_dir: "../../outputs/ache_demo/docked"
+  logs_dir: "../../var/logs"
+  cache_dir: "../../var/cache"
+  tmp_dir: "../../var/tmp"
