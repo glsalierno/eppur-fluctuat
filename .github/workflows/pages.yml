@@ -6,12 +6,14 @@ on:
     paths:
       - "pages/**"
       - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "pages/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -19,15 +21,25 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Check the site files
+        run: |
+          test -f pages/index.html
+          test -f pages/ache-report.html
+          test -f pages/style.css
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
@@ -37,3 +49,20 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  check:
+    name: pages-build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check the site files
+        run: |
+          test -f pages/index.html
+          test -f pages/ache-report.html
+          test -f pages/style.css
+          test -f pages/assets/model_performance.png
+          test -f pages/assets/be_vs_pic50.png
