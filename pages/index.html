@@ -5,8 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>eppur-fluctuat — Protein-ligand docking and small-data QSAR</title>
   <meta name="description" content="Protein-ligand docking with AutoDock Vina, binding energy ranking, and an interpretable QSAR fallback for any target.">
-  <meta name="color-scheme" content="light dark">
-  <link rel="stylesheet" href="style.css">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#070b12" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f9fb" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://glsalierno.github.io/eppur-fluctuat/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="eppur-fluctuat">
+  <meta property="og:title" content="eppur-fluctuat — Protein-ligand docking and small-data QSAR">
+  <meta property="og:description" content="Protein-ligand docking with AutoDock Vina, binding energy ranking, and an interpretable QSAR fallback for any target.">
+  <meta property="og:url" content="https://glsalierno.github.io/eppur-fluctuat/">
+  <meta property="og:image" content="https://glsalierno.github.io/eppur-fluctuat/assets/og-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="eppur-fluctuat — Protein-ligand docking and small-data QSAR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="eppur-fluctuat — Protein-ligand docking and small-data QSAR">
+  <meta name="twitter:description" content="Protein-ligand docking with AutoDock Vina, binding energy ranking, and an interpretable QSAR fallback for any target.">
+  <meta name="twitter:image" content="https://glsalierno.github.io/eppur-fluctuat/assets/og-preview.png">
+  <meta name="twitter:image:alt" content="eppur-fluctuat — Protein-ligand docking and small-data QSAR">
+  <link rel="preload" href="vendor/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="vendor/pico-2.1.1.jade.min.css">
+  <link rel="stylesheet" href="landing.css">
+  <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -28,6 +48,7 @@
 
   <main id="main">
     <section class="intro" aria-labelledby="title">
+      <div class="hero-glow" aria-hidden="true"></div>
       <div class="wrap intro-grid">
         <div>
           <p class="release-line"><a class="version" href="https://github.com/glsalierno/eppur-fluctuat/releases/tag/v1.0.2">v1.0.2</a></p>
@@ -82,7 +103,7 @@
           <div class="commands single">
             <div class="terminal">
               <h4>AChE demo</h4>
-              <pre tabindex="0" role="region" aria-label="AChE demo commands"><code># 1) Environment (recommended)
+              <div class="codeblock"><button type="button" class="copy-btn" data-copy hidden aria-label="Copy AChE demo commands">Copy</button><pre tabindex="0" role="region" aria-label="AChE demo commands"><code># 1) Environment (recommended)
 conda env create -f environment.yml
 conda activate eppur-fluctuat
 
@@ -92,7 +113,7 @@ python scripts/build_qsar.py --config examples/ache_demo/config_ache_4ey7.yaml
 python scripts/generate_report.py --config examples/ache_demo/config_ache_4ey7.yaml
 
 # 3) Verify donepezil (E20) redocking accuracy in 4EY7 (expected heavy-atom RMSD &lt; 2.0 A):
-python scripts/verify_redocking.py</code></pre>
+python scripts/verify_redocking.py</code></pre></div>
             </div>
           </div>
           <p class="note">Conda is recommended for RDKit and Open Babel. Without conda, <code>pip install openbabel-wheel</code> provides the <code>obabel</code> executable.</p>
@@ -175,6 +196,19 @@ python scripts/verify_redocking.py</code></pre>
           <ul class="citation-links">
             <li><span>Concept DOI (all versions)</span><a href="https://doi.org/10.5281/zenodo.25577443">10.5281/zenodo.25577443</a></li>
           </ul>
+
+          <div class="codeblock citation-bib">
+            <p class="codeblock-label" id="bibtex-label">BibTeX</p>
+            <button type="button" class="copy-btn" data-copy hidden aria-label="Copy BibTeX citation">Copy</button>
+            <pre tabindex="0" role="region" aria-labelledby="bibtex-label"><code>@software{salierno_eppur_fluctuat_2026,
+  author  = {Salierno, Gabriel},
+  title   = {{eppur-fluctuat: protein-ligand docking and small-data QSAR}},
+  year    = {2026},
+  version = {1.0.2},
+  doi     = {10.5281/zenodo.25577443},
+  url     = {https://github.com/glsalierno/eppur-fluctuat}
+}</code></pre>
+          </div>
         </div>
       </div>
     </section>
@@ -193,5 +227,6 @@ python scripts/verify_redocking.py</code></pre>
       </nav>
     </div>
   </footer>
+  <script src="site.js" defer></script>
 </body>
 </html>
