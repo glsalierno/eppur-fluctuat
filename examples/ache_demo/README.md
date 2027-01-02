@@ -3,7 +3,7 @@
 This folder contains the target-specific Human AChE (PDB **4EY7**) screening and small-data QSAR demo materials:
 
 - `config_ache_4ey7.yaml` — ready-to-run demo configuration centered on co-crystallized donepezil (**`E20`**, chain A).
-- `AChE_screening_v2/` — 4EY7 receptor files (`4EY7.pdb`, `4EY7_receptor_clean.pdb`, `receptor.pdbqt`), PubChem-verified 26-compound `ligands.csv`, and docking outputs.
+- `AChE_screening_v2/` — 4EY7 receptor files (`4EY7.pdb`, `4EY7_receptor_clean.pdb`, `receptor.pdbqt`), PubChem-verified 26-compound `ligands.csv`, plus the comparison and report scripts `ache_vina_screening.py`, `compare_ache_vina_alchemi.py`, and `ache_report_viz.py`. Earlier committed docking outputs (poses, interaction-analysis PDBs, top-pose files, and HTML reports) were removed; rerun the demo commands below to regenerate outputs under `outputs/`.
 - `AChE_QSAR_Pipeline/` — unified 26-compound `data/ligands.csv`, `data/curated_pIC50.csv`, `data/experimental_manual.csv`, and QSAR scripts.
 
 ## Quick run (from repository root)
